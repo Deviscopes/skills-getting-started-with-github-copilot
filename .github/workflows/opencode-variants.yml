@@ -1,10 +1,10 @@
 name: OpenCode DeepSeek v4.1 Variants
 
-# Multi-variant OpenCode workflow powered natively by opencode-go/deepseek-v4.1-flash:
-#   - review: automatic PR review (or manual dispatch)
-#   - analysis: repository & issue analysis (manual dispatch or /oc analyze comment)
-#   - coding: scoped autonomous coding & fixes (manual dispatch or /oc fix / /oc code comment)
-#   - respond: inline PR review comment replies (/oc or /opencode)
+# Multi-variant native OpenCode CLI workflow powered by opencode-go/deepseek-v4.1-flash:
+#   - review: automatic PR review (or manual dispatch) using .github/agents/code-reviewer.agent.md
+#   - analysis: repository & issue analysis using .github/agents/repo-analyst.agent.md
+#   - coding: scoped autonomous coding & draft PR creation using .github/agents/auto-coder.agent.md
+#   - respond: PR review / issue comment replies triggered by /oc or /opencode
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -47,26 +47,60 @@ jobs:
       contents: read
       pull-requests: write
       issues: write
-      id-token: write
-      actions: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Run OpenCode Review (deepseek-v4.1-flash)
-        uses: dceoy/opencode-action@0867625ff8a5d3f445bc17f613274f40240966c7
+
+      - name: Setup Node.js and OpenCode CLI
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install @opencode/cli
+        run: npm install -g @opencode/cli@2.5.1 && opencode --version
+
+      - name: Run OpenCode Review (opencode-go/deepseek-v4.1-flash)
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          model: opencode-go/deepseek-v4.1-flash
-          use-github-token: true
-          prompt: >-
-            Follow the instructions in .github/agents/code-reviewer.agent.md.
-            Review the pull request diff or recent commits and report findings grouped by Critical, Warning, and Suggestion.
-            Extra focus: ${{ inputs.prompt || 'Full pull request review' }}
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || '' }}
+          EXTRA_PROMPT: ${{ inputs.prompt || '' }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$BASE_SHA" ]; then
+            DIFF_CONTEXT="$(git diff --stat "$BASE_SHA"...HEAD)"
+            TASK="Review PR #${PR_NUMBER} in ${GITHUB_REPOSITORY}. Changed files:
+${DIFF_CONTEXT}
+Inspect the diff with git diff ${BASE_SHA}...HEAD and produce a concise, structured code review."
+          else
+            TASK="Review the latest 5 commits in ${GITHUB_REPOSITORY} using git log -n 5 --stat and git show --stat HEAD. Focus: ${EXTRA_PROMPT}"
+          fi
+          AGENT_INSTRUCTIONS="$(cat .github/agents/code-reviewer.agent.md)"
+          opencode run --model opencode-go/deepseek-v4.1-flash "${AGENT_INSTRUCTIONS}
+
+          Task:
+          ${TASK}" | tee /tmp/opencode-review.md
+
+          {
+            echo "## OpenCode Review (\`opencode-go/deepseek-v4.1-flash\`)"
+            echo ""
+            cat /tmp/opencode-review.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$PR_NUMBER" ]; then
+            {
+              echo "## OpenCode Review (\`opencode-go/deepseek-v4.1-flash\`)"
+              echo ""
+              cat /tmp/opencode-review.md
+              echo ""
+              echo "> Powered by OpenCode CLI + \`opencode-go/deepseek-v4.1-flash\` · [Run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})"
+            } > /tmp/pr-comment.md
+            gh pr comment "$PR_NUMBER" --body-file /tmp/pr-comment.md
+          fi
 
   analysis:
     if: >-
@@ -80,26 +114,50 @@ jobs:
       contents: read
       pull-requests: write
       issues: write
-      id-token: write
-      actions: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
           fetch-depth: 1
           persist-credentials: false
-      - name: Run OpenCode Analysis (deepseek-v4.1-flash)
-        uses: dceoy/opencode-action@0867625ff8a5d3f445bc17f613274f40240966c7
+
+      - name: Setup Node.js and OpenCode CLI
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install @opencode/cli
+        run: npm install -g @opencode/cli@2.5.1 && opencode --version
+
+      - name: Run OpenCode Analysis (opencode-go/deepseek-v4.1-flash)
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          model: opencode-go/deepseek-v4.1-flash
-          use-github-token: true
-          prompt: >-
-            Follow the instructions in .github/agents/repo-analyst.agent.md.
-            Analyze this repository (architecture, code health, CI/workflows, and top 3 actionable improvements).
-            Extra focus: ${{ inputs.prompt || github.event.comment.body || 'General repository health' }}
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          ISSUE_NUMBER: ${{ github.event.issue.number || '' }}
+          USER_PROMPT: ${{ inputs.prompt || github.event.comment.body || 'General repository health' }}
+        run: |
+          AGENT_INSTRUCTIONS="$(cat .github/agents/repo-analyst.agent.md)"
+          opencode run --model opencode-go/deepseek-v4.1-flash "${AGENT_INSTRUCTIONS}
+
+          Analyze ${GITHUB_REPOSITORY}. Focus: ${USER_PROMPT}" | tee /tmp/opencode-analysis.md
+
+          {
+            echo "## OpenCode Analysis (\`opencode-go/deepseek-v4.1-flash\`)"
+            echo ""
+            cat /tmp/opencode-analysis.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$EVENT_NAME" = "issue_comment" ] && [ -n "$ISSUE_NUMBER" ]; then
+            {
+              echo "## OpenCode Analysis (\`opencode-go/deepseek-v4.1-flash\`)"
+              echo ""
+              cat /tmp/opencode-analysis.md
+              echo ""
+              echo "> Powered by OpenCode CLI + \`opencode-go/deepseek-v4.1-flash\` · [Run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})"
+            } > /tmp/issue-comment.md
+            gh issue comment "$ISSUE_NUMBER" --body-file /tmp/issue-comment.md
+          fi
 
   coding:
     if: >-
@@ -116,26 +174,57 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
-      id-token: write
-      actions: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
           persist-credentials: true
-      - name: Run OpenCode Coding (deepseek-v4.1-flash)
-        uses: dceoy/opencode-action@0867625ff8a5d3f445bc17f613274f40240966c7
+
+      - name: Setup Node.js and OpenCode CLI
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install @opencode/cli
+        run: npm install -g @opencode/cli@2.5.1 && opencode --version
+
+      - name: Run OpenCode Coding (opencode-go/deepseek-v4.1-flash)
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          model: opencode-go/deepseek-v4.1-flash
-          use-github-token: true
-          prompt: >-
-            Follow the instructions in .github/agents/auto-coder.agent.md.
-            Execute the requested coding task cleanly, verify with local tests/checks, and report the exact diff and test results.
-            Task: ${{ inputs.prompt || github.event.comment.body }}
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number || '' }}
+          USER_TASK: ${{ inputs.prompt || github.event.comment.body }}
+        run: |
+          BRANCH="opencode/auto-${GITHUB_RUN_ID}"
+          git config user.name "opencode-bot[bot]"
+          git config user.email "opencode-bot[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+
+          AGENT_INSTRUCTIONS="$(cat .github/agents/auto-coder.agent.md)"
+          opencode run --model opencode-go/deepseek-v4.1-flash "${AGENT_INSTRUCTIONS}
+
+          Execute this scoped coding task on ${GITHUB_REPOSITORY}:
+          ${USER_TASK}" | tee /tmp/opencode-coding.md
+
+          {
+            echo "## OpenCode Coding (\`opencode-go/deepseek-v4.1-flash\`)"
+            echo ""
+            cat /tmp/opencode-coding.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ -n "$(git status --porcelain)" ]; then
+            git add -A
+            git commit -m "feat(opencode): automated coding run ${GITHUB_RUN_ID}"
+            git push -u origin "$BRANCH"
+            PR_URL="$(gh pr create --draft --title "[OpenCode Coding] Run ${GITHUB_RUN_ID}" --body-file /tmp/opencode-coding.md)"
+            echo "Created draft PR: $PR_URL" >> "$GITHUB_STEP_SUMMARY"
+            if [ -n "$ISSUE_NUMBER" ]; then
+              gh issue comment "$ISSUE_NUMBER" --body "Opened draft PR: ${PR_URL} (powered by \`opencode-go/deepseek-v4.1-flash\`)"
+            fi
+          else
+            echo "No file modifications produced by coding run." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   respond:
     if: >-
@@ -148,20 +237,29 @@ jobs:
       contents: read
       pull-requests: write
       issues: write
-      id-token: write
-      actions: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
           fetch-depth: 1
           persist-credentials: false
-      - name: Reply to PR review comment (deepseek-v4.1-flash)
-        uses: dceoy/opencode-action@0867625ff8a5d3f445bc17f613274f40240966c7
+
+      - name: Setup Node.js and OpenCode CLI
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install @opencode/cli
+        run: npm install -g @opencode/cli@2.5.1 && opencode --version
+
+      - name: Reply to PR review comment (opencode-go/deepseek-v4.1-flash)
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          model: opencode-go/deepseek-v4.1-flash
-          use-github-token: true
-          mentions: /opencode,/oc
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          FILE_PATH: ${{ github.event.comment.path || '' }}
+        run: |
+          opencode run --model opencode-go/deepseek-v4.1-flash "Respond concisely to this PR review comment on file '${FILE_PATH}' in ${GITHUB_REPOSITORY}:
+          ${COMMENT_BODY}" | tee /tmp/opencode-reply.md
+          gh pr comment "$PR_NUMBER" --body-file /tmp/opencode-reply.md

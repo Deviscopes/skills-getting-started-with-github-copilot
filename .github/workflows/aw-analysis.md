@@ -22,7 +22,7 @@ engine:
   model-catalog: false
   env:
     COPILOT_PROVIDER_TYPE: "openai"
-    COPILOT_PROVIDER_BASE_URL: "http://host.docker.internal:4141/v1"
+    COPILOT_PROVIDER_BASE_URL: "http://host.docker.internal/v1"
     COPILOT_PROVIDER_API_KEY: "opencode-go-local-proxy"
     COPILOT_MODEL: "deepseek-v4.1-flash"
 imports:
@@ -38,19 +38,19 @@ tools:
     - "find*"
     - "wc*"
 steps:
-  - name: Start OpenCode Go BYOK proxy
+  - name: Start OpenCode Go BYOK proxy (port 80)
     env:
       OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
       OPENCODE_GO_MODEL: "deepseek-v4.1-flash"
       OPENCODE_SESSION_ID: "ses_ghaw_${{ github.run_id }}"
       OPENCODE_PROXY_HOST: "0.0.0.0"
-      OPENCODE_PROXY_PORT: "4141"
+      OPENCODE_PROXY_PORT: "80"
     run: |
       mkdir -p /tmp/gh-aw
-      nohup python3 .github/scripts/opencode_go_proxy.py > /tmp/gh-aw/opencode-go-proxy.log 2>&1 < /dev/null &
+      sudo env         OPENCODE_API_KEY="$OPENCODE_API_KEY"         OPENCODE_GO_MODEL="$OPENCODE_GO_MODEL"         OPENCODE_SESSION_ID="$OPENCODE_SESSION_ID"         OPENCODE_PROXY_HOST="$OPENCODE_PROXY_HOST"         OPENCODE_PROXY_PORT="$OPENCODE_PROXY_PORT"         nohup python3 .github/scripts/opencode_go_proxy.py > /tmp/gh-aw/opencode-go-proxy.log 2>&1 < /dev/null &
       for _ in $(seq 1 20); do
-        if curl -sf http://127.0.0.1:4141/health > /dev/null 2>&1; then
-          echo "OpenCode Go proxy is ready"
+        if curl -sf http://127.0.0.1:80/health > /dev/null 2>&1; then
+          echo "OpenCode Go proxy is ready on port 80"
           exit 0
         fi
         sleep 1
