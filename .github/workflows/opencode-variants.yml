@@ -51,12 +51,12 @@ jobs:
       actions: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
           persist-credentials: false
       - name: Run OpenCode Review (deepseek-v4.1-flash)
-        uses: dceoy/opencode-action@cda16d479232f0998a3046425dc43747f1c4c66e
+        uses: dceoy/opencode-action@0867625ff8a5d3f445bc17f613274f40240966c7
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
@@ -84,12 +84,12 @@ jobs:
       actions: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 1
           persist-credentials: false
       - name: Run OpenCode Analysis (deepseek-v4.1-flash)
-        uses: dceoy/opencode-action@cda16d479232f0998a3046425dc43747f1c4c66e
+        uses: dceoy/opencode-action@0867625ff8a5d3f445bc17f613274f40240966c7
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
@@ -120,12 +120,12 @@ jobs:
       actions: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
           persist-credentials: true
       - name: Run OpenCode Coding (deepseek-v4.1-flash)
-        uses: dceoy/opencode-action@cda16d479232f0998a3046425dc43747f1c4c66e
+        uses: dceoy/opencode-action@0867625ff8a5d3f445bc17f613274f40240966c7
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
@@ -152,12 +152,12 @@ jobs:
       actions: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 1
           persist-credentials: false
       - name: Reply to PR review comment (deepseek-v4.1-flash)
-        uses: dceoy/opencode-action@cda16d479232f0998a3046425dc43747f1c4c66e
+        uses: dceoy/opencode-action@0867625ff8a5d3f445bc17f613274f40240966c7
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
