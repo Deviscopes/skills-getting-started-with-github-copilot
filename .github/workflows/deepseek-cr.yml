@@ -1,0 +1,63 @@
+name: DeepSeek CR (Marketplace -> OpenCode Go v4.1)
+
+# GitHub Marketplace Action: DeepSeek CR (hustcer/deepseek-review@v1)
+# API replaced with OpenCode Go deepseek-v4.1-flash via local x-opencode-session proxy.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: deepseek-cr-${{ github.event.pull_request.number || github.event.issue.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  deepseek-cr:
+    if: >-
+      (github.event_name == 'pull_request' && !github.event.pull_request.draft)
+      || (github.event_name == 'issue_comment'
+          && github.event.issue.pull_request
+          && contains(github.event.comment.body, '@deepseek'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Start OpenCode Go API proxy (replaces api.deepseek.com)
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          OPENCODE_GO_MODEL: "deepseek-v4.1-flash"
+          OPENCODE_SESSION_ID: "ses_dscr_${{ github.run_id }}"
+          OPENCODE_PROXY_HOST: "127.0.0.1"
+          OPENCODE_PROXY_PORT: "4141"
+        run: |
+          nohup python3 .github/scripts/opencode_go_proxy.py > /tmp/opencode-go-proxy.log 2>&1 < /dev/null &
+          for _ in $(seq 1 20); do
+            if curl -sf http://127.0.0.1:4141/health > /dev/null 2>&1; then
+              echo "OpenCode Go proxy is ready for DeepSeek CR"
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/opencode-go-proxy.log || true
+          exit 1
+
+      - name: DeepSeek CR (via OpenCode Go deepseek-v4.1-flash)
+        uses: hustcer/deepseek-review@v1
+        with:
+          chat-token: ${{ secrets.OPENCODE_API_KEY }}
+          base-url: http://127.0.0.1:4141/v1
+          model: deepseek-v4.1-flash
+          watch-mention: "@deepseek"
+          sys-prompt: >-
+            You are a senior code reviewer following .github/agents/code-reviewer.agent.md.
+            Group findings by Critical, Warning, and Suggestion with exact file paths and concise fixes.
