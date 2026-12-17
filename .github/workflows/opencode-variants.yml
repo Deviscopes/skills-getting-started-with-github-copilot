@@ -55,7 +55,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: "22"
 
@@ -80,7 +80,7 @@ jobs:
             TASK="Review the latest 5 commits in ${GITHUB_REPOSITORY} using git log -n 5 --stat and git show --stat HEAD. Focus: ${EXTRA_PROMPT}"
           fi
           AGENT_INSTRUCTIONS="$(cat .github/agents/code-reviewer.agent.md)"
-          opencode run --model opencode-go/deepseek-v4.1-flash "${AGENT_INSTRUCTIONS}
+          opencode run --standalone --auto --archived --model opencode-go/deepseek-v4.1-flash -- "${AGENT_INSTRUCTIONS}
 
           Task:
           ${TASK}" | tee /tmp/opencode-review.md
@@ -122,7 +122,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: "22"
 
@@ -138,7 +138,7 @@ jobs:
           USER_PROMPT: ${{ inputs.prompt || github.event.comment.body || 'General repository health' }}
         run: |
           AGENT_INSTRUCTIONS="$(cat .github/agents/repo-analyst.agent.md)"
-          opencode run --model opencode-go/deepseek-v4.1-flash "${AGENT_INSTRUCTIONS}
+          opencode run --standalone --auto --archived --model opencode-go/deepseek-v4.1-flash -- "${AGENT_INSTRUCTIONS}
 
           Analyze ${GITHUB_REPOSITORY}. Focus: ${USER_PROMPT}" | tee /tmp/opencode-analysis.md
 
@@ -182,7 +182,7 @@ jobs:
           persist-credentials: true
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: "22"
 
@@ -202,7 +202,7 @@ jobs:
           git checkout -b "$BRANCH"
 
           AGENT_INSTRUCTIONS="$(cat .github/agents/auto-coder.agent.md)"
-          opencode run --model opencode-go/deepseek-v4.1-flash "${AGENT_INSTRUCTIONS}
+          opencode run --standalone --auto --archived --model opencode-go/deepseek-v4.1-flash -- "${AGENT_INSTRUCTIONS}
 
           Execute this scoped coding task on ${GITHUB_REPOSITORY}:
           ${USER_TASK}" | tee /tmp/opencode-coding.md
@@ -245,7 +245,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: "22"
 
@@ -260,6 +260,6 @@ jobs:
           COMMENT_BODY: ${{ github.event.comment.body }}
           FILE_PATH: ${{ github.event.comment.path || '' }}
         run: |
-          opencode run --model opencode-go/deepseek-v4.1-flash "Respond concisely to this PR review comment on file '${FILE_PATH}' in ${GITHUB_REPOSITORY}:
+          opencode run --standalone --auto --archived --model opencode-go/deepseek-v4.1-flash -- "Respond concisely to this PR review comment on file '${FILE_PATH}' in ${GITHUB_REPOSITORY}:
           ${COMMENT_BODY}" | tee /tmp/opencode-reply.md
           gh pr comment "$PR_NUMBER" --body-file /tmp/opencode-reply.md
