@@ -54,7 +54,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Setup Node.js and OpenCode CLI
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -74,8 +74,8 @@ jobs:
           if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$BASE_SHA" ]; then
             DIFF_CONTEXT="$(git diff --stat "$BASE_SHA"...HEAD)"
             TASK="Review PR #${PR_NUMBER} in ${GITHUB_REPOSITORY}. Changed files:
-${DIFF_CONTEXT}
-Inspect the diff with git diff ${BASE_SHA}...HEAD and produce a concise, structured code review."
+          ${DIFF_CONTEXT}
+          Inspect the diff with git diff ${BASE_SHA}...HEAD and produce a concise, structured code review."
           else
             TASK="Review the latest 5 commits in ${GITHUB_REPOSITORY} using git log -n 5 --stat and git show --stat HEAD. Focus: ${EXTRA_PROMPT}"
           fi
@@ -86,18 +86,18 @@ Inspect the diff with git diff ${BASE_SHA}...HEAD and produce a concise, structu
           ${TASK}" | tee /tmp/opencode-review.md
 
           {
-            echo "## OpenCode Review (\`opencode-go/deepseek-v4.1-flash\`)"
+            echo '## OpenCode Review (`opencode-go/deepseek-v4.1-flash`)'
             echo ""
             cat /tmp/opencode-review.md
           } >> "$GITHUB_STEP_SUMMARY"
 
           if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$PR_NUMBER" ]; then
             {
-              echo "## OpenCode Review (\`opencode-go/deepseek-v4.1-flash\`)"
+              echo '## OpenCode Review (`opencode-go/deepseek-v4.1-flash`)'
               echo ""
               cat /tmp/opencode-review.md
               echo ""
-              echo "> Powered by OpenCode CLI + \`opencode-go/deepseek-v4.1-flash\` · [Run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})"
+              echo "> Powered by OpenCode CLI + opencode-go/deepseek-v4.1-flash · [Run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})"
             } > /tmp/pr-comment.md
             gh pr comment "$PR_NUMBER" --body-file /tmp/pr-comment.md
           fi
@@ -121,7 +121,7 @@ Inspect the diff with git diff ${BASE_SHA}...HEAD and produce a concise, structu
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Setup Node.js and OpenCode CLI
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -143,18 +143,18 @@ Inspect the diff with git diff ${BASE_SHA}...HEAD and produce a concise, structu
           Analyze ${GITHUB_REPOSITORY}. Focus: ${USER_PROMPT}" | tee /tmp/opencode-analysis.md
 
           {
-            echo "## OpenCode Analysis (\`opencode-go/deepseek-v4.1-flash\`)"
+            echo '## OpenCode Analysis (`opencode-go/deepseek-v4.1-flash`)'
             echo ""
             cat /tmp/opencode-analysis.md
           } >> "$GITHUB_STEP_SUMMARY"
 
           if [ "$EVENT_NAME" = "issue_comment" ] && [ -n "$ISSUE_NUMBER" ]; then
             {
-              echo "## OpenCode Analysis (\`opencode-go/deepseek-v4.1-flash\`)"
+              echo '## OpenCode Analysis (`opencode-go/deepseek-v4.1-flash`)'
               echo ""
               cat /tmp/opencode-analysis.md
               echo ""
-              echo "> Powered by OpenCode CLI + \`opencode-go/deepseek-v4.1-flash\` · [Run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})"
+              echo "> Powered by OpenCode CLI + opencode-go/deepseek-v4.1-flash · [Run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})"
             } > /tmp/issue-comment.md
             gh issue comment "$ISSUE_NUMBER" --body-file /tmp/issue-comment.md
           fi
@@ -181,7 +181,7 @@ Inspect the diff with git diff ${BASE_SHA}...HEAD and produce a concise, structu
           fetch-depth: 0
           persist-credentials: true
 
-      - name: Setup Node.js and OpenCode CLI
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -208,7 +208,7 @@ Inspect the diff with git diff ${BASE_SHA}...HEAD and produce a concise, structu
           ${USER_TASK}" | tee /tmp/opencode-coding.md
 
           {
-            echo "## OpenCode Coding (\`opencode-go/deepseek-v4.1-flash\`)"
+            echo '## OpenCode Coding (`opencode-go/deepseek-v4.1-flash`)'
             echo ""
             cat /tmp/opencode-coding.md
           } >> "$GITHUB_STEP_SUMMARY"
@@ -220,7 +220,7 @@ Inspect the diff with git diff ${BASE_SHA}...HEAD and produce a concise, structu
             PR_URL="$(gh pr create --draft --title "[OpenCode Coding] Run ${GITHUB_RUN_ID}" --body-file /tmp/opencode-coding.md)"
             echo "Created draft PR: $PR_URL" >> "$GITHUB_STEP_SUMMARY"
             if [ -n "$ISSUE_NUMBER" ]; then
-              gh issue comment "$ISSUE_NUMBER" --body "Opened draft PR: ${PR_URL} (powered by \`opencode-go/deepseek-v4.1-flash\`)"
+              gh issue comment "$ISSUE_NUMBER" --body "Opened draft PR: ${PR_URL} (powered by opencode-go/deepseek-v4.1-flash)"
             fi
           else
             echo "No file modifications produced by coding run." >> "$GITHUB_STEP_SUMMARY"
@@ -244,7 +244,7 @@ Inspect the diff with git diff ${BASE_SHA}...HEAD and produce a concise, structu
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Setup Node.js and OpenCode CLI
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
